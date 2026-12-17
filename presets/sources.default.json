@@ -1,0 +1,18 @@
+{
+  "atmosphere": {
+    "name": "Atmosphère (大气层)",
+    "repo": "Atmosphere-NX/Atmosphere",
+    "asset_pattern": "^atmosphere-.*\\.zip$",
+    "extra_asset_pattern": "^fusee\\.bin$"
+  },
+  "hekate": {
+    "name": "Hekate 中文版 (引导器)",
+    "repo": "easyworld/hekate",
+    "asset_pattern": "^hekate_ctcaer_.*_Nyx_.*_sc\\.zip$"
+  },
+  "sys_patch": {
+    "name": "sys-patch (签名补丁)",
+    "repo": "impeeza/sys-patch",
+    "asset_pattern": "^sys-patch.*\\.zip$"
+  }
+}

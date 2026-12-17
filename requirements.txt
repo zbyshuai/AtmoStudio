@@ -1,0 +1,4 @@
+# AtmoStudio Python Dependencies
+# run.bat will auto-check & install missing packages on startup.
+Pillow>=10.0.0
+requests>=2.31.0

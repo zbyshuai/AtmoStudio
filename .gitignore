@@ -1,0 +1,15 @@
+# Runtime artifacts & local user configuration (NEVER commit to Git)
+runtime/
+预设插件/
+
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
