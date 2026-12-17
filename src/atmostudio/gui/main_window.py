@@ -581,6 +581,7 @@ class AtmoStudioApp:
                     create_payload_bin=self.step4.var_gen_payload.get(),
                     create_hekate_ipl=self.step4.var_gen_ipl.get(),
                     create_hosts_block=self.step4.var_gen_hosts.get(),
+                    hosts_emummc_only=self.step4.var_hosts_emummc_only.get(),
                     create_zip_archive=self.step4.var_gen_zip.get(),
                     include_custom_boot=self.step3.var_mix_boot.get(),
                     custom_boot_cfg=self.settings.get("custom_boot"),

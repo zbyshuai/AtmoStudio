@@ -62,6 +62,14 @@ if errorlevel 1 (
     exit /b 1
 )
 
+set "PYW_EXE="
+for /f "delims=" %%I in ('%PY_CMD% -c "import os, sys; p = os.path.join(os.path.dirname(sys.executable), 'pythonw.exe'); print(p if os.path.isfile(p) else '')"') do set "PYW_EXE=%%I"
+
+if defined PYW_EXE (
+    start "" "%PYW_EXE%" -m atmostudio.main
+    exit /b 0
+)
+
 %PY_CMD% -m atmostudio.main
 if errorlevel 1 (
     echo.

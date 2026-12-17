@@ -160,6 +160,7 @@ def build_pure_pack(
     create_payload_bin: bool = True,
     create_hekate_ipl: bool = True,
     create_hosts_block: bool = True,
+    hosts_emummc_only: bool = True,
     create_zip_archive: bool = True,
     include_custom_boot: bool = False,
     custom_boot_cfg: Optional[dict[str, Any]] = None,
@@ -215,11 +216,15 @@ def build_pure_pack(
             log("已生成基础引导配置 bootloader/hekate_ipl.ini")
 
     if create_hosts_block:
-        hosts_path = pack_dir / "atmosphere" / "hosts" / "default.txt"
+        hosts_filename = "emummc.txt" if hosts_emummc_only else "default.txt"
+        hosts_path = pack_dir / "atmosphere" / "hosts" / hosts_filename
         hosts_path.parent.mkdir(parents=True, exist_ok=True)
-        hosts_path.write_text(load_preset_text("hosts_default.txt"), encoding="utf-8")
+        hosts_path.write_text(load_preset_text("hosts_emummc.txt"), encoding="utf-8")
         if log:
-            log("已添加任天堂屏蔽规则 atmosphere/hosts/default.txt")
+            if hosts_emummc_only:
+                log("已添加仅屏蔽虚拟系统规则 atmosphere/hosts/emummc.txt（真实系统可正常联机）")
+            else:
+                log("已添加全局屏蔽规则 atmosphere/hosts/default.txt（真实/虚拟均屏蔽）")
 
     if sys_patch_zip and sys_patch_zip.is_file():
         if log:

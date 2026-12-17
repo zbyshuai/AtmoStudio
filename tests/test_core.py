@@ -364,6 +364,9 @@ class TestAtmoStudioCore(unittest.TestCase):
             self.assertTrue((pack_dir / "switch" / "DBI.nro").is_file())
             self.assertTrue((pack_dir / "atmosphere" / "contents" / "420000000007E51A" / "exefs.nsp").is_file())
             self.assertTrue((pack_dir / "bootloader" / "payloads" / "Lockpick_RCM.bin").is_file())
+            # Default hosts mode writes emummc.txt so SysNAND CFW can connect online
+            self.assertTrue((pack_dir / "atmosphere" / "hosts" / "emummc.txt").is_file())
+            self.assertFalse((pack_dir / "atmosphere" / "hosts" / "default.txt").exists())
 
 
 if __name__ == "__main__":

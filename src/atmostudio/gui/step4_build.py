@@ -45,6 +45,7 @@ class Step4Build(tk.Frame):
         self.var_gen_payload = tk.BooleanVar(value=True)
         self.var_gen_ipl = tk.BooleanVar(value=True)
         self.var_gen_hosts = tk.BooleanVar(value=True)
+        self.var_hosts_emummc_only = tk.BooleanVar(value=True)
         self.var_include_syspatch = tk.BooleanVar(value=True)
         self.var_gen_zip = tk.BooleanVar(value=True)
 
@@ -54,9 +55,18 @@ class Step4Build(tk.Frame):
         ModernCheckbutton(sum_card.body, text="生成引导配置 bootloader/hekate_ipl.ini", variable=self.var_gen_ipl).pack(
             anchor=tk.W, pady=2
         )
-        ModernCheckbutton(sum_card.body, text="添加任天堂屏蔽规则 atmosphere/hosts/default.txt（防虚拟系统联网 Ban 机）", variable=self.var_gen_hosts).pack(
-            anchor=tk.W, pady=2
-        )
+        hosts_row = tk.Frame(sum_card.body, bg=PALETTE["card_bg"])
+        hosts_row.pack(fill=tk.X, pady=2)
+        ModernCheckbutton(
+            hosts_row,
+            text="添加任天堂屏蔽规则",
+            variable=self.var_gen_hosts,
+        ).pack(side=tk.LEFT)
+        ModernCheckbutton(
+            hosts_row,
+            text="仅屏蔽虚拟系统 emummc.txt（勾选=真实破解系统可正常联机；不勾=全局屏蔽 default.txt）",
+            variable=self.var_hosts_emummc_only,
+        ).pack(side=tk.LEFT, padx=(16, 0))
         ModernCheckbutton(sum_card.body, text="包含 sys-patch 签名补丁（取消勾选则生成无签名补丁的纯净包）", variable=self.var_include_syspatch).pack(
             anchor=tk.W, pady=2
         )

@@ -1,0 +1,6 @@
+# Block Nintendo servers ONLY on emuMMC (SysNAND / SysNAND CFW can connect online normally)
+127.0.0.1 *nintendo.*
+127.0.0.1 *nintendowifi.net
+127.0.0.1 *nintendoswitch.com
+127.0.0.1 *nintendo-europe.com
+127.0.0.1 *nintendonetwork.net
