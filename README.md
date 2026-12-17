@@ -31,4 +31,3 @@ Windows 下的 Nintendo Switch 大气层（Atmosphère）自定义整合包制�
 - **Hekate & Nyx**：[CTCaer](https://github.com/CTCaer/hekate)
 - **Hekate 中文版**：[easyworld](https://github.com/easyworld/hekate)
 - **sys-patch**：[impeeza](https://github.com/impeeza/sys-patch)
-- **Switch 社区自制软件与 Payload**：DBI、JKSV (J-D-K)、HekateToolbox (WerWolv)、ldn_mitm (spacemeowx2)、sys-botbase (olliz0r)、sys-agent、Lockpick_RCM (shchmue)、TegraExplorer (suchmememanyskill) 等。

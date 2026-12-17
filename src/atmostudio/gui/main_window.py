@@ -27,6 +27,7 @@ from atmostudio.gui.step2_plugins import Step2Plugins
 from atmostudio.gui.step3_style import Step3Style
 from atmostudio.gui.step4_build import Step4Build
 from atmostudio.gui.step5_update import Step5Update
+from atmostudio.gui.tab_credits import CreditsTab
 from atmostudio.gui.tab_settings import SettingsTab
 from atmostudio.gui.theme import (
     FONT_FAMILY,
@@ -69,6 +70,7 @@ class AtmoStudioApp:
             "step3": ("第 3 步：自定义风格（可选）", "自定义启动菜单图标、文案、背景图与开机画面"),
             "step4": ("第 4 步：打包整合包", "确认配置汇总并生成整合包，完成后可选择退出或更新 TF 卡"),
             "step5": ("第 5 步：TF 卡安全更新", "选择整合包 ZIP 并精准勾选更新内容，彻底保护个人配置"),
+            "credits": ("特别鸣谢与开源致谢", "向所有上游开源固件、引导器与自制软件作者致敬"),
             "settings": ("代理与缓存设置", "配置 Clash 代理、清理下载缓存或打开 runtime 目录"),
         }
 
@@ -187,9 +189,23 @@ class AtmoStudioApp:
                 widget.bind("<Leave>", lambda _e, k=key: self._on_nav_hover(k, False))
             self._nav_buttons[key] = (row, indicator, badge, lbl)
 
-        # Bottom settings link & version footer
+        # Bottom credits & settings links + version footer
         footer = tk.Frame(sidebar, bg=PALETTE["sidebar_bg"], padx=14, pady=14)
         footer.pack(side=tk.BOTTOM, fill=tk.X)
+
+        cred_row = tk.Frame(footer, bg="#1E293B", cursor="hand2", padx=10, pady=8)
+        cred_row.pack(fill=tk.X, pady=(0, 6))
+        cred_lbl = tk.Label(
+            cred_row,
+            text="❤  特别鸣谢",
+            font=(FONT_FAMILY, 9),
+            bg="#1E293B",
+            fg="#FDA4AF",
+            cursor="hand2",
+        )
+        cred_lbl.pack(anchor=tk.W)
+        for w in (cred_row, cred_lbl):
+            w.bind("<Button-1>", lambda _e: self.go_step("credits"))
 
         set_row = tk.Frame(footer, bg="#1E293B", cursor="hand2", padx=10, pady=8)
         set_row.pack(fill=tk.X, pady=(0, 12))
@@ -235,6 +251,7 @@ class AtmoStudioApp:
         self.step3 = Step3Style(self.content_area, self)
         self.step4 = Step4Build(self.content_area, self)
         self.step5 = Step5Update(self.content_area, self)
+        self.tab_credits = CreditsTab(self.content_area, self)
         self.tab_settings = SettingsTab(self.content_area, self)
 
         self._pages = {
@@ -243,6 +260,7 @@ class AtmoStudioApp:
             "step3": self.step3,
             "step4": self.step4,
             "step5": self.step5,
+            "credits": self.tab_credits,
             "settings": self.tab_settings,
         }
 

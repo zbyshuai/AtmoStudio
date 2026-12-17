@@ -6,7 +6,6 @@ from __future__ import annotations
 import os
 import shutil
 import tkinter as tk
-import webbrowser
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
@@ -106,115 +105,11 @@ class SettingsTab(tk.Frame):
         )
         FlatButton(btn_row, text="打开 runtime 目录", command=self._open_runtime_dir, padx=14, pady=7).pack(side=tk.LEFT)
 
-        # Card 3: Special Thanks & Open-Source Credits
-        cred_card = Card(self, title="特别鸣谢与开源致谢 (Special Thanks)", subtitle="尊重原作者版权，感谢以下开源项目与社区贡献者")
-        cred_card.pack(fill=tk.X, pady=(12, 0))
-
-        credits_list = [
-            ("Atmosphère (大气层核心)", "SciresM / Atmosphere-NX", "https://github.com/Atmosphere-NX/Atmosphere"),
-            ("Hekate & Nyx (引导器)", "CTCaer", "https://github.com/CTCaer/hekate"),
-            ("Hekate 简/繁中文汉化", "easyworld", "https://github.com/easyworld/hekate"),
-            ("sys-patch (动态签名补丁)", "impeeza", "https://github.com/impeeza/sys-patch"),
-        ]
-
-        c_grid = tk.Frame(cred_card.body, bg=PALETTE["card_bg"])
-        c_grid.pack(fill=tk.X, pady=(0, 8))
-        c_grid.columnconfigure(1, weight=1)
-
-        for idx, (proj, author, url) in enumerate(credits_list):
-            tk.Label(
-                c_grid,
-                text=proj,
-                font=(FONT_FAMILY, 9, "bold"),
-                bg=PALETTE["card_bg"],
-                fg=PALETTE["text_primary"],
-            ).grid(row=idx, column=0, sticky=tk.W, padx=(0, 14), pady=3)
-            tk.Label(
-                c_grid,
-                text=f"by {author}",
-                font=(FONT_FAMILY, 9),
-                bg=PALETTE["card_bg"],
-                fg=PALETTE["text_secondary"],
-            ).grid(row=idx, column=1, sticky=tk.W, padx=(0, 14), pady=3)
-            link = tk.Label(
-                c_grid,
-                text=url,
-                font=(FONT_FAMILY, 8, "underline"),
-                bg=PALETTE["card_bg"],
-                fg=PALETTE["accent_blue"],
-                cursor="hand2",
-            )
-            link.grid(row=idx, column=2, sticky=tk.E, pady=3)
-            link.bind("<Button-1>", lambda _e, u=url: webbrowser.open(u))
-
-        tk.Label(
-            cred_card.body,
-            text="以及 Switch 社区自制软件与 Payload 作者：DBI、JKSV (J-D-K)、HekateToolbox (WerWolv)、"
-            "ldn_mitm (spacemeowx2)、sys-botbase (olliz0r)、sys-agent、Lockpick_RCM (shchmue)、TegraExplorer 等。",
-            font=(FONT_FAMILY, 8),
-            bg=PALETTE["card_bg"],
-            fg=PALETTE["text_muted"],
-            justify=tk.LEFT,
-            wraplength=680,
-        ).pack(anchor=tk.W)
-
         self._on_mode_change()
 
     def _fill_proxy(self, addr: str) -> None:
         self.var_proxy_mode.set("manual")
         self.var_proxy.set(addr)
-        # Card 3: Special Thanks & Open-Source Credits
-        cred_card = Card(self, title="特别鸣谢与开源致谢 (Special Thanks)", subtitle="尊重原作者版权，感谢以下开源项目与社区贡献者")
-        cred_card.pack(fill=tk.X, pady=(12, 0))
-
-        credits_list = [
-            ("Atmosphère (大气层核心)", "SciresM / Atmosphere-NX", "https://github.com/Atmosphere-NX/Atmosphere"),
-            ("Hekate & Nyx (引导器)", "CTCaer", "https://github.com/CTCaer/hekate"),
-            ("Hekate 简/繁中文汉化", "easyworld", "https://github.com/easyworld/hekate"),
-            ("sys-patch (动态签名补丁)", "impeeza", "https://github.com/impeeza/sys-patch"),
-        ]
-
-        c_grid = tk.Frame(cred_card.body, bg=PALETTE["card_bg"])
-        c_grid.pack(fill=tk.X, pady=(0, 8))
-        c_grid.columnconfigure(1, weight=1)
-
-        for idx, (proj, author, url) in enumerate(credits_list):
-            tk.Label(
-                c_grid,
-                text=proj,
-                font=(FONT_FAMILY, 9, "bold"),
-                bg=PALETTE["card_bg"],
-                fg=PALETTE["text_primary"],
-            ).grid(row=idx, column=0, sticky=tk.W, padx=(0, 14), pady=3)
-            tk.Label(
-                c_grid,
-                text=f"by {author}",
-                font=(FONT_FAMILY, 9),
-                bg=PALETTE["card_bg"],
-                fg=PALETTE["text_secondary"],
-            ).grid(row=idx, column=1, sticky=tk.W, padx=(0, 14), pady=3)
-            link = tk.Label(
-                c_grid,
-                text=url,
-                font=(FONT_FAMILY, 8, "underline"),
-                bg=PALETTE["card_bg"],
-                fg=PALETTE["accent_blue"],
-                cursor="hand2",
-            )
-            link.grid(row=idx, column=2, sticky=tk.E, pady=3)
-            link.bind("<Button-1>", lambda _e, u=url: webbrowser.open(u))
-
-        tk.Label(
-            cred_card.body,
-            text="以及 Switch 社区自制软件与 Payload 作者：DBI、JKSV (J-D-K)、HekateToolbox (WerWolv)、"
-            "ldn_mitm (spacemeowx2)、sys-botbase (olliz0r)、sys-agent、Lockpick_RCM (shchmue)、TegraExplorer 等。",
-            font=(FONT_FAMILY, 8),
-            bg=PALETTE["card_bg"],
-            fg=PALETTE["text_muted"],
-            justify=tk.LEFT,
-            wraplength=680,
-        ).pack(anchor=tk.W)
-
         self._on_mode_change()
 
     def _on_mode_change(self) -> None:
