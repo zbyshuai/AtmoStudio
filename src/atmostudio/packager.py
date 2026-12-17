@@ -293,9 +293,10 @@ def build_pure_pack(
 def backup_tf_user_data(
     tf_root: Path,
     backup_base_dir: Path | None = None,
+    include_switch: bool = False,
     log: Optional[LogFn] = None,
 ) -> Path:
-    """Backup user's critical folders (contents, config, hekate_ipl.ini) before updating."""
+    """Backup user's critical folders (contents, hosts, config, hekate_ipl.ini, optional switch) before updating."""
     base = backup_base_dir or RUNTIME_BACKUP_DIR
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     dest = base / f"backup_{stamp}"
@@ -308,6 +309,8 @@ def backup_tf_user_data(
         ("config", True),
         ("bootloader/hekate_ipl.ini", False),
     ]
+    if include_switch:
+        targets.append(("switch", True))
     for rel, is_dir in targets:
         src = tf_root / rel
         if is_dir and src.is_dir():
@@ -377,6 +380,36 @@ def classify_zip_entry(rel_posix: str) -> str:
     return "other"
 
 
+def _clean_dir_before_overwrite(
+    target_dir: Path,
+    preserve_rel_prefixes: tuple[str, ...] = (),
+    preserve_extensions: tuple[str, ...] = (),
+    log: Optional[LogFn] = None,
+    label: str = "",
+) -> None:
+    """Delete files/subdirs inside target_dir except preserved prefixes or extensions."""
+    if not target_dir.is_dir():
+        return
+    removed = 0
+    for p in sorted(target_dir.rglob("*"), key=lambda x: len(x.parts), reverse=True):
+        rel = p.relative_to(target_dir).as_posix().lower()
+        if any(rel == pref or rel.startswith(pref + "/") for pref in preserve_rel_prefixes):
+            continue
+        if p.is_file():
+            if preserve_extensions and p.suffix.lower() in preserve_extensions:
+                continue
+            p.unlink(missing_ok=True)
+            removed += 1
+        elif p.is_dir():
+            try:
+                if not any(p.iterdir()):
+                    p.rmdir()
+            except OSError:
+                pass
+    if log and removed:
+        log(f"  [覆盖清理] 已清空旧 {label} 中 {removed} 个文件")
+
+
 def update_tf_from_pack_zip(
     tf_root: Path,
     pack_zip: Path,
@@ -391,9 +424,53 @@ def update_tf_from_pack_zip(
     if do_backup:
         if log:
             log("正在备份 TF 卡个人配置、hosts 与插件...")
-        backup_path = backup_tf_user_data(tf_root, backup_base_dir=backup_base_dir, log=log)
+        backup_path = backup_tf_user_data(
+            tf_root,
+            backup_base_dir=backup_base_dir,
+            include_switch=sel.update_switch_apps,
+            log=log,
+        )
         if log:
             log(f"备份已保存至: {backup_path}")
+
+    # Clean switch/ or atmosphere/contents/ before overwriting so removed plugins don't linger
+    if sel.update_switch_apps:
+        preserve_sw = (".overlays/sys-patch-overlay.ovl",) if not sel.update_sys_patch else ()
+        _clean_dir_before_overwrite(
+            tf_root / "switch",
+            preserve_rel_prefixes=preserve_sw,
+            preserve_extensions=(".keys",),
+            log=log,
+            label="switch/",
+        )
+
+    if sel.update_other_contents:
+        preserve_ct = (SYS_PATCH_TITLE_ID.lower(),) if not sel.update_sys_patch else ()
+        _clean_dir_before_overwrite(
+            tf_root / "atmosphere" / "contents",
+            preserve_rel_prefixes=preserve_ct,
+            log=log,
+            label="atmosphere/contents/",
+        )
+
+    if sel.update_hosts:
+        _clean_dir_before_overwrite(
+            tf_root / "atmosphere" / "hosts",
+            log=log,
+            label="atmosphere/hosts/",
+        )
+
+    if sel.update_configs:
+        _clean_dir_before_overwrite(
+            tf_root / "atmosphere" / "config",
+            log=log,
+            label="atmosphere/config/",
+        )
+        _clean_dir_before_overwrite(
+            tf_root / "config",
+            log=log,
+            label="config/",
+        )
 
     allowed_map = {
         "atmo_core": sel.update_atmo_core,

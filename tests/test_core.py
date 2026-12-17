@@ -196,6 +196,63 @@ class TestAtmoStudioCore(unittest.TestCase):
             )
             self.assertNotIn("kip1patch=nosigchk", (tf / "bootloader" / "hekate_ipl.ini").read_text(encoding="utf-8"))
 
+            # Verify checking update_switch_apps & update_other_contents cleans old items (replacing instead of adding)
+            (tf / "switch" / "OLD_APP.nro").write_bytes(b"OLD")
+            (tf / "switch" / "prod.keys").write_bytes(b"KEYS_KEEP")
+            (tf / "atmosphere" / "contents" / "OLD_TID_9999").mkdir(parents=True, exist_ok=True)
+            (tf / "atmosphere" / "contents" / "OLD_TID_9999" / "exefs.nsp").write_bytes(b"OLD_MOD")
+            pack_zip2 = tmp_dir / "pack2.zip"
+            with zipfile.ZipFile(pack_zip2, "w") as z:
+                z.writestr("switch/NEW_APP.nro", b"NEW_APP")
+                z.writestr("atmosphere/contents/NEW_TID_1111/exefs.nsp", b"NEW_MOD")
+            update_tf_from_pack_zip(
+                tf_root=tf,
+                pack_zip=pack_zip2,
+                selection=ZipUpdateSelection(
+                    update_atmo_core=False,
+                    update_hekate_core=False,
+                    update_sys_patch=False,
+                    update_payloads=False,
+                    update_switch_apps=True,
+                    update_other_contents=True,
+                ),
+                do_backup=False,
+            )
+            self.assertFalse((tf / "switch" / "OLD_APP.nro").exists())
+            self.assertFalse((tf / "switch" / "DBI.nro").exists())
+            self.assertTrue((tf / "switch" / "NEW_APP.nro").is_file())
+            self.assertEqual((tf / "switch" / "prod.keys").read_bytes(), b"KEYS_KEEP")
+            self.assertFalse((tf / "atmosphere" / "contents" / "OLD_TID_9999").exists())
+            self.assertTrue((tf / "atmosphere" / "contents" / "NEW_TID_1111" / "exefs.nsp").is_file())
+            # sys-patch (420000000000000B) is preserved when update_sys_patch=False
+            self.assertTrue((tf / "atmosphere" / "contents" / "420000000000000B" / "exefs.nsp").is_file())
+
+            # Verify update_hosts & update_configs clean old files before writing
+            (tf / "config" / "old_plugin").mkdir(parents=True, exist_ok=True)
+            (tf / "config" / "old_plugin" / "old.ini").write_text("OLD", encoding="utf-8")
+            pack_zip3 = tmp_dir / "pack3.zip"
+            with zipfile.ZipFile(pack_zip3, "w") as z:
+                z.writestr("atmosphere/hosts/default.txt", b"NEW_HOSTS")
+                z.writestr("atmosphere/config/override_config.ini", b"NEW_CFG")
+            update_tf_from_pack_zip(
+                tf_root=tf,
+                pack_zip=pack_zip3,
+                selection=ZipUpdateSelection(
+                    update_atmo_core=False,
+                    update_hekate_core=False,
+                    update_sys_patch=False,
+                    update_payloads=False,
+                    update_hosts=True,
+                    update_configs=True,
+                ),
+                do_backup=False,
+            )
+            self.assertFalse((tf / "atmosphere" / "hosts" / "emummc.txt").exists())
+            self.assertEqual((tf / "atmosphere" / "hosts" / "default.txt").read_bytes(), b"NEW_HOSTS")
+            self.assertFalse((tf / "atmosphere" / "config" / "system_settings.ini").exists())
+            self.assertFalse((tf / "config" / "old_plugin" / "old.ini").exists())
+            self.assertEqual((tf / "atmosphere" / "config" / "override_config.ini").read_bytes(), b"NEW_CFG")
+
     def test_release_cache_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cache_file = Path(tmp) / "releases_cache.json"

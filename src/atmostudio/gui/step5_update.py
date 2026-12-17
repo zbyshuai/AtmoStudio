@@ -129,10 +129,10 @@ class Step5Update(tk.Frame):
         ).pack(anchor=tk.W, pady=3)
 
         ModernCheckbutton(right_col, text="启动菜单配置与风格 (hekate_ipl.ini / 图片)", variable=self.var_boot_style).pack(anchor=tk.W, pady=3)
-        ModernCheckbutton(right_col, text="switch/ 相册自制软件", variable=self.var_switch_apps).pack(anchor=tk.W, pady=3)
-        ModernCheckbutton(right_col, text="atmosphere/contents/ 其它插件", variable=self.var_other_contents).pack(anchor=tk.W, pady=3)
-        ModernCheckbutton(right_col, text="atmosphere/hosts/ 网络屏蔽配置", variable=self.var_hosts).pack(anchor=tk.W, pady=3)
-        ModernCheckbutton(right_col, text="atmosphere/config/ 与 config/ (含 gdb 配置)", variable=self.var_configs).pack(anchor=tk.W, pady=3)
+        ModernCheckbutton(right_col, text="switch/ 相册自制软件 (清空后重写，保留 .keys)", variable=self.var_switch_apps).pack(anchor=tk.W, pady=3)
+        ModernCheckbutton(right_col, text="atmosphere/contents/ 其它插件 (清空后重写)", variable=self.var_other_contents).pack(anchor=tk.W, pady=3)
+        ModernCheckbutton(right_col, text="atmosphere/hosts/ 网络屏蔽配置 (清空后重写)", variable=self.var_hosts).pack(anchor=tk.W, pady=3)
+        ModernCheckbutton(right_col, text="atmosphere/config/ 与 config/ (清空后重写)", variable=self.var_configs).pack(anchor=tk.W, pady=3)
 
         # Card C: Backup & Execute
         act_card = Card(self)
