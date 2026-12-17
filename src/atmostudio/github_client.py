@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -71,6 +72,7 @@ class ReleaseInfo:
     raw_assets: list[ReleaseAsset] = field(default_factory=list)
     etag: str = ""
     from_cache: bool = False
+    via_web_fallback: bool = False
 
 
 def _asset_to_dict(asset: Optional[ReleaseAsset]) -> Optional[dict]:
@@ -152,20 +154,76 @@ def save_releases_cache(
     return updated_at
 
 
+def _fetch_latest_release_web(
+    key: str,
+    repo: str,
+    http_proxy: str = "",
+    asset_pattern: str = "",
+) -> ReleaseInfo:
+    """Fallback scraper using github.com/releases/latest & expanded_assets (bypasses 60/hr API limit)."""
+    meta = DEFAULT_REPOS[key]
+    pattern_str = asset_pattern or meta["asset_pattern"]
+    main_pattern = re.compile(pattern_str, re.IGNORECASE)
+    sess = _get_session(http_proxy)
+
+    r_latest = sess.get(f"https://github.com/{repo}/releases/latest", allow_redirects=True, timeout=REQUEST_TIMEOUT)
+    r_latest.raise_for_status()
+    tag_name = r_latest.url.rstrip("/").split("/")[-1]
+
+    r_assets = sess.get(f"https://github.com/{repo}/releases/expanded_assets/{tag_name}", timeout=REQUEST_TIMEOUT)
+    r_assets.raise_for_status()
+
+    hrefs = re.findall(r'href=["\'](/[^"\']+/releases/download/[^"\']+)["\']', r_assets.text)
+    assets: list[ReleaseAsset] = []
+    seen_urls: set[str] = set()
+    for rel_href in hrefs:
+        full_url = f"https://github.com{rel_href}"
+        if full_url in seen_urls:
+            continue
+        seen_urls.add(full_url)
+        fname = urllib.parse.unquote(rel_href.split("/")[-1])
+        assets.append(ReleaseAsset(name=fname, download_url=full_url, size=0))
+
+    main_asset = next((a for a in assets if main_pattern.match(a.name)), None)
+    extra_asset = None
+    if "extra_asset_pattern" in meta:
+        extra_pattern = re.compile(meta["extra_asset_pattern"], re.IGNORECASE)
+        extra_asset = next((a for a in assets if extra_pattern.match(a.name)), None)
+
+    return ReleaseInfo(
+        key=key,
+        display_name=meta["name"],
+        repo=repo,
+        tag_name=tag_name,
+        published_at="",
+        html_url=r_latest.url,
+        main_asset=main_asset,
+        extra_asset=extra_asset,
+        raw_assets=assets,
+        etag="",
+        from_cache=False,
+        via_web_fallback=True,
+    )
+
+
 def fetch_latest_release(
     key: str,
     repo: str,
     http_proxy: str = "",
     cached_info: Optional[ReleaseInfo] = None,
     asset_pattern: str = "",
+    github_token: str = "",
 ) -> ReleaseInfo:
-    """Fetch latest release metadata using pooled Session and ETag conditional request."""
+    """Fetch latest release metadata using pooled Session, optional token, ETag cache, and 403 web fallback."""
     meta = DEFAULT_REPOS[key]
     pattern_str = asset_pattern or meta["asset_pattern"]
     main_pattern = re.compile(pattern_str, re.IGNORECASE)
 
     api_url = f"https://api.github.com/repos/{repo}/releases/latest"
     headers = {"Accept": "application/vnd.github+json"}
+    if github_token and github_token.strip():
+        headers["Authorization"] = f"Bearer {github_token.strip()}"
+
     cache_matches_variant = (
         cached_info is not None
         and cached_info.repo == repo
@@ -179,7 +237,10 @@ def fetch_latest_release(
     resp = sess.get(api_url, headers=headers, timeout=REQUEST_TIMEOUT)
     if resp.status_code == 304 and cache_matches_variant:
         cached_info.from_cache = True
+        cached_info.via_web_fallback = False
         return cached_info
+    if resp.status_code in (403, 429):
+        return _fetch_latest_release_web(key, repo, http_proxy=http_proxy, asset_pattern=pattern_str)
     resp.raise_for_status()
 
     new_etag = resp.headers.get("ETag", "") or ""
@@ -222,6 +283,7 @@ def fetch_all_releases_concurrent(
     http_proxy: str = "",
     cached_releases: Optional[dict[str, ReleaseInfo]] = None,
     hekate_variant: str = "sc",
+    github_token: str = "",
 ) -> dict[str, ReleaseInfo]:
     """Fetch latest releases for all specified components concurrently."""
     target_keys = keys or ["atmosphere", "hekate", "sys_patch"]
@@ -245,6 +307,7 @@ def fetch_all_releases_concurrent(
                 http_proxy,
                 cached_map.get(key),
                 pat,
+                github_token,
             )
             future_map[fut] = key
         for fut in as_completed(future_map):

@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import shutil
 import tkinter as tk
+import webbrowser
 from tkinter import messagebox, ttk
 from typing import TYPE_CHECKING
 
@@ -91,7 +92,50 @@ class SettingsTab(tk.Frame):
             pady=4,
         ).pack(side=tk.LEFT)
 
-        # Card 2: Actions & Runtime tools
+        # Card 2: Optional GitHub Token (Beginner-friendly)
+        tok_card = Card(
+            self,
+            title="GitHub 专属通道令牌 (Token · 选填)",
+            subtitle="不填也能正常使用（限流时软件会自动切换通道）；重度用户可填",
+        )
+        tok_card.pack(fill=tk.X, pady=(0, 12))
+
+        tk.Label(
+            tok_card.body,
+            text="说明：若使用公共 Clash 节点经常遇到 GitHub 限制，可填入个人 Token（仅存在本地），请求上限将从 60 次/小时提升至 5,000 次/小时。",
+            font=(FONT_FAMILY, 8),
+            bg=PALETTE["card_bg"],
+            fg=PALETTE["text_muted"],
+            justify=tk.LEFT,
+            wraplength=680,
+        ).pack(anchor=tk.W, pady=(0, 8))
+
+        tok_row = tk.Frame(tok_card.body, bg=PALETTE["card_bg"])
+        tok_row.pack(fill=tk.X)
+        tk.Label(
+            tok_row,
+            text="GitHub Token",
+            font=(FONT_FAMILY, 9),
+            bg=PALETTE["card_bg"],
+            fg=PALETTE["text_secondary"],
+        ).pack(side=tk.LEFT, padx=(0, 10))
+
+        self.var_token = tk.StringVar(value=self.app.settings.get("github_token", ""))
+        self._token_hidden = True
+        self.entry_token = ttk.Entry(tok_row, textvariable=self.var_token, show="*", style="Modern.TEntry")
+        self.entry_token.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+
+        self.btn_tok_vis = FlatButton(tok_row, text="显示", command=self._toggle_token_vis, padx=10, pady=4)
+        self.btn_tok_vis.pack(side=tk.LEFT, padx=(0, 6))
+        FlatButton(
+            tok_row,
+            text="如何申请？",
+            command=lambda: webbrowser.open("https://github.com/settings/tokens/new?description=AtmoStudio"),
+            padx=10,
+            pady=4,
+        ).pack(side=tk.LEFT)
+
+        # Card 3: Actions & Runtime tools
         act_card = Card(self, title="配置与缓存管理")
         act_card.pack(fill=tk.X)
 
@@ -106,6 +150,11 @@ class SettingsTab(tk.Frame):
         FlatButton(btn_row, text="打开 runtime 目录", command=self._open_runtime_dir, padx=14, pady=7).pack(side=tk.LEFT)
 
         self._on_mode_change()
+
+    def _toggle_token_vis(self) -> None:
+        self._token_hidden = not self._token_hidden
+        self.entry_token.configure(show="*" if self._token_hidden else "")
+        self.btn_tok_vis.configure(text="显示" if self._token_hidden else "隐藏")
 
     def _fill_proxy(self, addr: str) -> None:
         self.var_proxy_mode.set("manual")

@@ -391,6 +391,7 @@ class AtmoStudioApp:
     def _sync_settings_from_ui(self) -> None:
         self.settings["proxy_mode"] = self.tab_settings.var_proxy_mode.get()
         self.settings["http_proxy"] = self.tab_settings.var_proxy.get().strip()
+        self.settings["github_token"] = self.tab_settings.var_token.get().strip()
         self.settings["hekate_variant"] = self.step1.get_hekate_variant()
         self.settings["output_dir"] = self.step4.var_output_dir.get().strip()
         self.settings["custom_boot"] = self.step3.get_boot_config()
@@ -420,24 +421,38 @@ class AtmoStudioApp:
         def worker() -> None:
             try:
                 proxy = self._get_effective_proxy()
+                token = self.settings.get("github_token", "")
                 results = fetch_all_releases_concurrent(
                     keys=["atmosphere", "hekate", "sys_patch"],
                     http_proxy=proxy,
                     cached_releases=self.releases,
                     hekate_variant=self.settings.get("hekate_variant", "sc"),
+                    github_token=token,
                 )
+                used_web = False
                 for key, info in results.items():
-                    state_note = "命中缓存(无更新)" if info.from_cache else "已更新"
+                    if info.via_web_fallback:
+                        used_web = True
+                        state_note = "已自动切换免限流通道"
+                    elif info.from_cache:
+                        state_note = "命中缓存(无更新)"
+                    else:
+                        state_note = "已更新"
                     self.log(f"  {info.display_name}: {info.tag_name} [{state_note}]")
 
                 self.releases = results
                 save_releases_cache(results)
                 self.root.after(0, lambda: self.step1.update_release_display(results))
-                self.set_status("版本检查完成（已缓存至 runtime/cache）", 100)
+                status_msg = "版本检查完成（已自动绕过 API 限流）" if used_web else "版本检查完成（已缓存至 runtime/cache）"
+                self.set_status(status_msg, 100)
                 self.log("版本检查完成并已更新本地缓存。")
             except Exception as exc:
                 self.log(f"[错误] 获取版本失败: {exc}")
-                self.set_status("获取版本失败（请确认 Clash 代理已开启或检查设置）", 0)
+                if len(self.releases) == 3:
+                    self.set_status("网络暂时受限，已保留本地缓存版本（可直接继续打包）", 100)
+                    self.log("提示：网络请求失败，但本地已有完整版本缓存，可继续下一步打包。")
+                else:
+                    self.set_status("无法连接 GitHub，请确认 Clash 代理已开启（或前往「代理与缓存设置」检查）", 0)
             finally:
                 self._set_busy(False)
 
@@ -522,12 +537,14 @@ class AtmoStudioApp:
         if len(self.releases) == 3:
             return self.releases
         proxy = self._get_effective_proxy()
+        token = self.settings.get("github_token", "")
         self.log("正在并发查询 3 个核心仓库最新版本...")
         results = fetch_all_releases_concurrent(
             keys=["atmosphere", "hekate", "sys_patch"],
             http_proxy=proxy,
             cached_releases=self.releases,
             hekate_variant=self.settings.get("hekate_variant", "sc"),
+            github_token=token,
         )
         self.releases = results
         save_releases_cache(results)

@@ -95,6 +95,7 @@ def build_default_settings() -> dict[str, Any]:
     return {
         "proxy_mode": "system",  # "system" (follows Clash system proxy) or "manual"
         "http_proxy": "",
+        "github_token": "",
         "hekate_variant": "sc",  # "sc" | "tc" | "en"
         "output_dir": str(RUNTIME_OUTPUT_DIR),
         "backup_dir": str(RUNTIME_BACKUP_DIR),

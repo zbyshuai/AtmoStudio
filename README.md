@@ -23,6 +23,14 @@ Windows 下的 Nintendo Switch 大气层（Atmosphère）自定义整合包制�
 
 更多目录与架构说明见 [docs/architecture.md](docs/architecture.md)，后续规划见 [docs/roadmap.md](docs/roadmap.md)。
 
+## 常见问题：遇到 GitHub 限流 (403 rate limit exceeded) 怎么办？
+
+使用公共代理节点时，多个用户共用同一个出口 IP 容易触发 GitHub API 每小时 60 次的匿名限流。**AtmoStudio 已内置三层应对机制：**
+
+1. **自动免限流通道（默认开启）**：当官方 API 返回 `403` / `429` 限流时，软件会自动切换为 `github.com` 网页直读兜底获取最新版本与下载链接，**小白无需任何配置即可继续使用**。
+2. **本地缓存兜底**：若网络暂时受限但本地已有版本缓存（`runtime/cache/releases_cache.json`），软件会保留上次缓存版本以便继续打包。
+3. **可选填写 GitHub Token**：重度用户可在左下角 **「⚙ 代理与缓存设置」→「GitHub 专属通道令牌 (Token · 选填)」** 中填入个人 Token（仅存在本地，绝不上传 Git），可将 API 配额从 60 次/小时提升至 5,000 次/小时。
+
 ## 特别鸣谢 (Special Thanks)
 
 本项目仅作为工作流编排与安全更新工具，核心系统与插件均来自以下优秀开源项目与社区作者（排名不分先后）：
