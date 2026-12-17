@@ -10,13 +10,11 @@ bootprotect=0
 
 [Atmosphere CFW (SysNAND)]
 fss0=atmosphere/package3
-kip1patch=nosigchk
 emummc_force_disable=1
 icon=bootloader/res/icon_payload.bmp
 
 [Atmosphere CFW (emuMMC)]
 fss0=atmosphere/package3
-kip1patch=nosigchk
 emummcforce=1
 icon=bootloader/res/icon_payload.bmp
 

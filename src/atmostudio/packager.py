@@ -156,7 +156,7 @@ def build_pure_pack(
     atmosphere_zip: Path,
     fusee_bin: Optional[Path],
     hekate_zip: Path,
-    sys_patch_zip: Path,
+    sys_patch_zip: Optional[Path] = None,
     create_payload_bin: bool = True,
     create_hekate_ipl: bool = True,
     create_hosts_block: bool = True,
@@ -221,9 +221,14 @@ def build_pure_pack(
         if log:
             log("已添加任天堂屏蔽规则 atmosphere/hosts/default.txt")
 
-    if log:
-        log(f"正在解压 sys-patch ({versions.get('sys_patch', 'latest')})...")
-    _extract_zip_safe(sys_patch_zip, pack_dir, respect_protected=False, log=log)
+    if sys_patch_zip and sys_patch_zip.is_file():
+        if log:
+            log(f"正在解压 sys-patch ({versions.get('sys_patch', 'latest')})...")
+        _extract_zip_safe(sys_patch_zip, pack_dir, respect_protected=False, log=log)
+    else:
+        versions = {k: v for k, v in versions.items() if k != "sys_patch"}
+        if log:
+            log("已跳过 sys-patch 签名补丁（纯净无补丁包）")
 
     # Merge custom switch album plugins
     if include_custom_switch:
@@ -332,6 +337,7 @@ class ZipUpdateSelection:
     update_other_contents: bool = False
     update_hosts: bool = False
     update_configs: bool = False
+    strip_nosigchk: bool = False
 
 
 def classify_zip_entry(rel_posix: str) -> str:
@@ -453,6 +459,16 @@ def update_tf_from_pack_zip(
                     stale.unlink()
                     if log:
                         log(f"  [清理旧风格] 已移除 {rel_boot}")
+
+    if sel.strip_nosigchk:
+        ipl_file = tf_root / "bootloader" / "hekate_ipl.ini"
+        if ipl_file.is_file():
+            orig_lines = ipl_file.read_text(encoding="utf-8", errors="ignore").splitlines(keepends=True)
+            filtered = [ln for ln in orig_lines if ln.strip().lower() != "kip1patch=nosigchk"]
+            if len(filtered) != len(orig_lines):
+                ipl_file.write_text("".join(filtered), encoding="utf-8")
+                if log:
+                    log("  [纯开发者模式] 已移除 bootloader/hekate_ipl.ini 中的 kip1patch=nosigchk")
 
     if manifest_versions:
         recorded: dict[str, str] = {}

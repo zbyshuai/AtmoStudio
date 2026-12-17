@@ -45,6 +45,7 @@ class Step4Build(tk.Frame):
         self.var_gen_payload = tk.BooleanVar(value=True)
         self.var_gen_ipl = tk.BooleanVar(value=True)
         self.var_gen_hosts = tk.BooleanVar(value=True)
+        self.var_include_syspatch = tk.BooleanVar(value=True)
         self.var_gen_zip = tk.BooleanVar(value=True)
 
         ModernCheckbutton(sum_card.body, text="生成根目录 payload.bin（适配硬破芯片 / 自动注入）", variable=self.var_gen_payload).pack(
@@ -54,6 +55,9 @@ class Step4Build(tk.Frame):
             anchor=tk.W, pady=2
         )
         ModernCheckbutton(sum_card.body, text="添加任天堂屏蔽规则 atmosphere/hosts/default.txt（防虚拟系统联网 Ban 机）", variable=self.var_gen_hosts).pack(
+            anchor=tk.W, pady=2
+        )
+        ModernCheckbutton(sum_card.body, text="包含 sys-patch 签名补丁（取消勾选则生成无签名补丁的纯净包）", variable=self.var_include_syspatch).pack(
             anchor=tk.W, pady=2
         )
         ModernCheckbutton(sum_card.body, text="同时打包为 .zip 压缩包（第 5 步更新器可直接选用）", variable=self.var_gen_zip).pack(

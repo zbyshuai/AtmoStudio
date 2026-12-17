@@ -105,6 +105,7 @@ def build_default_settings() -> dict[str, Any]:
             "entry_stock_name": "Stock SysNAND",
             "autoboot": 0,
             "bootwait": 3,
+            "use_nosigchk": False,
             "use_custom_background": False,
             "use_custom_bootlogo": False,
             "use_custom_icons": False,

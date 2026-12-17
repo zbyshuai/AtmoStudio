@@ -186,6 +186,16 @@ class TestAtmoStudioCore(unittest.TestCase):
             )
             self.assertFalse((tf / "bootloader" / "res" / "background.bmp").exists())
 
+            # Verify strip_nosigchk removes kip1patch=nosigchk from hekate_ipl.ini
+            (tf / "bootloader" / "hekate_ipl.ini").write_text("[CFW]\nfss0=atmosphere/package3\nkip1patch=nosigchk\n", encoding="utf-8")
+            update_tf_from_pack_zip(
+                tf_root=tf,
+                pack_zip=pack_zip,
+                selection=ZipUpdateSelection(update_sys_patch=False, strip_nosigchk=True),
+                do_backup=False,
+            )
+            self.assertNotIn("kip1patch=nosigchk", (tf / "bootloader" / "hekate_ipl.ini").read_text(encoding="utf-8"))
+
     def test_release_cache_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cache_file = Path(tmp) / "releases_cache.json"

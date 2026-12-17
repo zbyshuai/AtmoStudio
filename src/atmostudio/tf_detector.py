@@ -7,6 +7,7 @@ import ctypes
 import json
 import re
 import string
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -239,3 +240,33 @@ def inspect_tf_card(root_path: str | Path) -> TFCardReport:
         report.switch_nro_count = len(list(switch_dir.rglob("*.nro")))
 
     return report
+
+
+def eject_tf_drive(path_str: str) -> tuple[bool, str]:
+    """Safely flush and eject a Windows removable drive via Shell.Application Eject verb."""
+    p = Path(path_str.strip())
+    drive = p.drive  # e.g. "F:"
+    if not drive or len(drive) != 2 or drive[1] != ":":
+        return False, f"无效的盘符路径: {path_str}"
+
+    ps_cmd = (
+        f"$sh = New-Object -ComObject Shell.Application; "
+        f"$item = $sh.Namespace(17).ParseName('{drive}'); "
+        f"if ($null -eq $item) {{ Write-Output 'NOT_FOUND'; exit 1 }}; "
+        f"$item.InvokeVerb('Eject'); "
+        f"Write-Output 'EJECT_SENT'"
+    )
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        out = (res.stdout or "").strip()
+        if "EJECT_SENT" in out:
+            return True, f"已向 {drive}\\ 发送安全弹出指令，可以拔出 TF 卡。"
+        return False, f"无法弹出 {drive}\\（请确认没有其他程序占用该盘符）。"
+    except Exception as exc:
+        return False, f"安全弹出失败: {exc}"

@@ -74,6 +74,7 @@ def render_hekate_ipl_ini(custom_boot: dict[str, Any]) -> str:
 
     use_icons = bool(custom_boot.get("use_custom_icons", False))
     use_logo = bool(custom_boot.get("use_custom_bootlogo", False))
+    use_nosigchk = bool(custom_boot.get("use_nosigchk", False))
 
     cfw_icon = "bootloader/res/icon_cfw_custom.bmp" if (use_icons and (RUNTIME_CUSTOM_BOOT_DIR / "icon_cfw.bmp").is_file()) else "bootloader/res/icon_payload.bmp"
     emummc_icon = (
@@ -83,6 +84,7 @@ def render_hekate_ipl_ini(custom_boot: dict[str, Any]) -> str:
     )
     stock_icon = "bootloader/res/icon_stock_custom.bmp" if (use_icons and (RUNTIME_CUSTOM_BOOT_DIR / "icon_stock.bmp").is_file()) else "bootloader/res/icon_switch.bmp"
     logo_line = "logopath=bootloader/bootlogo.bmp\n" if (use_logo and (RUNTIME_CUSTOM_BOOT_DIR / "bootlogo.bmp").is_file()) else ""
+    nosigchk_line = "kip1patch=nosigchk\n" if use_nosigchk else ""
 
     return (
         f"[config]\n"
@@ -96,13 +98,13 @@ def render_hekate_ipl_ini(custom_boot: dict[str, Any]) -> str:
         f"bootprotect=0\n\n"
         f"[{fusee_name}]\n"
         f"fss0=atmosphere/package3\n"
-        f"kip1patch=nosigchk\n"
+        f"{nosigchk_line}"
         f"emummc_force_disable=1\n"
         f"{logo_line}"
         f"icon={cfw_icon}\n\n"
         f"[{emummc_name}]\n"
         f"fss0=atmosphere/package3\n"
-        f"kip1patch=nosigchk\n"
+        f"{nosigchk_line}"
         f"emummcforce=1\n"
         f"{logo_line}"
         f"icon={emummc_icon}\n\n"

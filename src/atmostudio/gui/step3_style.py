@@ -81,6 +81,7 @@ class Step3Style(tk.Frame):
         self.var_emummc_name = tk.StringVar(value=boot_cfg.get("entry_emummc_name", "Atmosphere CFW (emuMMC FSS0)"))
         self.var_stock_name = tk.StringVar(value=boot_cfg.get("entry_stock_name", "Stock SysNAND"))
         self.var_bootwait = tk.StringVar(value=str(boot_cfg.get("bootwait", 3)))
+        self.var_use_nosigchk = tk.BooleanVar(value=bool(boot_cfg.get("use_nosigchk", False)))
 
         fields = [
             ("真实破解系统入口文案", self.var_fusee_name),
@@ -97,6 +98,12 @@ class Step3Style(tk.Frame):
                 fg=PALETTE["text_secondary"],
             ).grid(row=idx, column=0, sticky=tk.W, padx=(0, 12), pady=4)
             ttk.Entry(grid, textvariable=var, style="Modern.TEntry").grid(row=idx, column=1, sticky=tk.EW, pady=4)
+
+        ModernCheckbutton(
+            txt_card.body,
+            text="写入 kip1patch=nosigchk（仅旧版静态 sigpatches 需要；使用 sys-patch 请勿勾选，否则开机报 nosigchk 错误）",
+            variable=self.var_use_nosigchk,
+        ).pack(anchor=tk.W, pady=(6, 0))
 
         # Card B: Boot Images & Thumbnails
         img_card = Card(
@@ -240,6 +247,7 @@ class Step3Style(tk.Frame):
             self.var_emummc_name,
             self.var_stock_name,
             self.var_bootwait,
+            self.var_use_nosigchk,
         ):
             var.trace_add("write", lambda *_a: self._persist_boot_config())
 
@@ -294,6 +302,7 @@ class Step3Style(tk.Frame):
             "entry_stock_name": self.var_stock_name.get().strip() or "Stock SysNAND",
             "autoboot": 0,
             "bootwait": wait,
+            "use_nosigchk": bool(self.var_use_nosigchk.get()),
             "use_custom_background": has_bg,
             "use_custom_bootlogo": has_logo,
             "use_custom_icons": has_icons,

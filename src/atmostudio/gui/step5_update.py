@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from typing import TYPE_CHECKING, Optional
 
+from atmostudio import APP_NAME
 from atmostudio.app_config import RUNTIME_OUTPUT_DIR
 from atmostudio.gui.theme import FONT_FAMILY, PALETTE, Card, FlatButton, ModernCheckbutton
 from atmostudio.packager import ZipUpdateSelection
-from atmostudio.tf_detector import TFCardReport, inspect_tf_card, list_candidate_drives
+from atmostudio.tf_detector import TFCardReport, eject_tf_drive, inspect_tf_card, list_candidate_drives
 
 if TYPE_CHECKING:
     from atmostudio.gui.main_window import AtmoStudioApp
@@ -67,7 +68,8 @@ class Step5Update(tk.Frame):
         self.combo_tf.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
         FlatButton(tf_row, text="扫描盘符", command=self.refresh_drive_list, padx=10, pady=5).pack(side=tk.LEFT, padx=(0, 6))
         FlatButton(tf_row, text="浏览...", command=self._choose_tf_dir, padx=10, pady=5).pack(side=tk.LEFT, padx=(0, 6))
-        FlatButton(tf_row, text="识别版本", command=self.inspect_current_tf, variant="dark", padx=12, pady=5).pack(side=tk.LEFT)
+        FlatButton(tf_row, text="识别版本", command=self.inspect_current_tf, variant="dark", padx=12, pady=5).pack(side=tk.LEFT, padx=(0, 6))
+        FlatButton(tf_row, text="⏏ 安全弹出", command=self.on_eject_tf, padx=10, pady=5).pack(side=tk.LEFT)
 
         self.banner_frame = tk.Frame(src_card.body, bg="#F8FAFC", padx=12, pady=7)
         self.banner_frame.pack(fill=tk.X)
@@ -107,6 +109,7 @@ class Step5Update(tk.Frame):
         self.var_hekate_core = tk.BooleanVar(value=True)
         self.var_sys_patch = tk.BooleanVar(value=True)
         self.var_payloads = tk.BooleanVar(value=True)
+        self.var_dev_no_sign = tk.BooleanVar(value=False)
 
         self.var_boot_style = tk.BooleanVar(value=False)
         self.var_switch_apps = tk.BooleanVar(value=False)
@@ -116,8 +119,14 @@ class Step5Update(tk.Frame):
 
         ModernCheckbutton(left_col, text="大气层核心系统 (不含 contents/hosts/config)", variable=self.var_atmo_core).pack(anchor=tk.W, pady=3)
         ModernCheckbutton(left_col, text="Hekate 引导器核心 (不含 hekate_ipl.ini)", variable=self.var_hekate_core).pack(anchor=tk.W, pady=3)
-        ModernCheckbutton(left_col, text="sys-patch 签名补丁", variable=self.var_sys_patch).pack(anchor=tk.W, pady=3)
+        ModernCheckbutton(left_col, text="sys-patch 签名补丁", variable=self.var_sys_patch, command=self._on_sys_patch_toggle).pack(anchor=tk.W, pady=3)
         ModernCheckbutton(left_col, text="引导文件 (fusee.bin 与 payload.bin)", variable=self.var_payloads).pack(anchor=tk.W, pady=3)
+        ModernCheckbutton(
+            left_col,
+            text="纯开发者模式：不使用签名补丁 (移除 nosigchk 防报错)",
+            variable=self.var_dev_no_sign,
+            command=self._on_dev_no_sign_toggle,
+        ).pack(anchor=tk.W, pady=3)
 
         ModernCheckbutton(right_col, text="启动菜单配置与风格 (hekate_ipl.ini / 图片)", variable=self.var_boot_style).pack(anchor=tk.W, pady=3)
         ModernCheckbutton(right_col, text="switch/ 相册自制软件", variable=self.var_switch_apps).pack(anchor=tk.W, pady=3)
@@ -226,17 +235,41 @@ class Step5Update(tk.Frame):
         self.banner_frame.configure(bg=PALETTE["success_bg"])
         self.lbl_summary.configure(text="\n".join(lines), bg=PALETTE["success_bg"], fg=PALETTE["success_fg"])
 
+    def on_eject_tf(self) -> None:
+        tf_path = self.var_tf_path.get().strip()
+        if not tf_path:
+            messagebox.showwarning(APP_NAME, "请先选择要弹出的 TF 卡盘符！")
+            return
+        ok, msg = eject_tf_drive(tf_path)
+        self.app.log(msg)
+        if ok:
+            self.banner_frame.configure(bg=PALETTE["badge_bg"])
+            self.lbl_summary.configure(text=f"⏏ {msg}", bg=PALETTE["badge_bg"], fg=PALETTE["badge_fg"])
+            self.app.set_status(msg, 100)
+        else:
+            messagebox.showwarning(APP_NAME, msg)
+
+    def _on_dev_no_sign_toggle(self) -> None:
+        if self.var_dev_no_sign.get():
+            self.var_sys_patch.set(False)
+
+    def _on_sys_patch_toggle(self) -> None:
+        if self.var_sys_patch.get():
+            self.var_dev_no_sign.set(False)
+
     def get_selection(self) -> ZipUpdateSelection:
+        dev_no_sign = self.var_dev_no_sign.get()
         return ZipUpdateSelection(
             update_atmo_core=self.var_atmo_core.get(),
             update_hekate_core=self.var_hekate_core.get(),
-            update_sys_patch=self.var_sys_patch.get(),
+            update_sys_patch=False if dev_no_sign else self.var_sys_patch.get(),
             update_payloads=self.var_payloads.get(),
             update_boot_style=self.var_boot_style.get(),
             update_switch_apps=self.var_switch_apps.get(),
             update_other_contents=self.var_other_contents.get(),
             update_hosts=self.var_hosts.get(),
             update_configs=self.var_configs.get(),
+            strip_nosigchk=dev_no_sign,
         )
 
     def set_busy(self, busy: bool) -> None:

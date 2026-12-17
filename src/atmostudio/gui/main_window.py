@@ -550,7 +550,7 @@ class AtmoStudioApp:
                 downloaded = self._download_all_concurrent(rels, proxy)
                 ams_zip, fusee_bin = downloaded["atmosphere"]
                 hek_zip, _ = downloaded["hekate"]
-                sp_zip, _ = downloaded["sys_patch"]
+                sp_zip = downloaded["sys_patch"][0] if self.step4.var_include_syspatch.get() else None
 
                 self.set_status("正在解压并组装整合包...", 85)
                 versions = {k: v.tag_name for k, v in rels.items()}
