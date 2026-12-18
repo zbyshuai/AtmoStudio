@@ -9,14 +9,14 @@ Windows 下的 Nintendo Switch 大气层（Atmosphère）自定义整合包制�
    - 一键组装可直接拖入 TF 卡的整合包，支持可选生成根目录 `payload.bin`、基础 `hekate_ipl.ini`、任天堂屏蔽 `hosts` 以及打包 `.zip`。
 2. **TF 卡识别与安全更新**
    - 自动扫描移动盘符或手动选择 TF 卡路径，识别当前已安装版本及 `atmosphere/contents`、`switch`、`config`、`hekate_ipl.ini` 状态。
-   - 支持组件勾选更新与更新前自动备份，**严格保护个人配置与自制软件/插件目录不被覆盖**。
+   - 按勾选项更新，**默认不更新个人配置、自制软件和插件目录，并启用更新前备份**。如果手动勾选标有「清空后重写」的项目，程序会清理对应目录，再写入整合包里的内容。更新前请保留备份。
 3. **Git 友好的目录隔离**
    - 所有源码在 `src/atmostudio/`，公开预设在 `presets/`，文档在 `docs/`。
    - 运行 `run.bat` 产生的所有缓存、成品、备份、日志与个人配置（`settings.json`）统一保存在 `runtime/` 下并被 `.gitignore` 忽略。
 
 ## 快速开始
 
-直接双击根目录的 `run.bat` 即可启动：
+在本仓库页面点击 **Code → Download ZIP**，解压后双击根目录的 `run.bat`。首次运行可能会安装 Python 和所需依赖：
 - 自动检测系统中的 Python 3.8+（含 `tkinter`），绕过 Windows 应用商店空壳占位符；
 - 若未安装 Python，自动通过 `winget` 或官方安装包部署 Python 3.12（无需手动勾选 PATH）；
 - 自动检查 `requirements.txt` 并安装缺失依赖，随后启动主界面。
