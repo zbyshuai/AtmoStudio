@@ -15,12 +15,14 @@ from atmostudio.app_config import (
     MANIFEST_FILENAME,
     RUNTIME_BACKUP_DIR,
     RUNTIME_CUSTOM_BOOT_DIR,
+    RUNTIME_CUSTOM_CONFIG_DIR,
     RUNTIME_CUSTOM_CONTENTS_DIR,
     RUNTIME_CUSTOM_PAYLOADS_DIR,
     RUNTIME_CUSTOM_SWITCH_DIR,
     load_preset_text,
 )
 from atmostudio.custom_assets import (
+    list_custom_config_items,
     list_custom_contents_items,
     list_custom_payload_items,
     list_custom_switch_items,
@@ -170,6 +172,8 @@ def build_pure_pack(
     custom_contents_dir: Path | None = None,
     include_custom_payloads: bool = False,
     custom_payloads_dir: Path | None = None,
+    include_custom_configs: bool = False,
+    custom_configs_dir: Path | None = None,
     log: Optional[LogFn] = None,
 ) -> tuple[Path, Optional[Path]]:
     """Build a ready-to-use Switch CFW folder (and optional .zip) with optional customizations."""
@@ -275,6 +279,17 @@ def build_pure_pack(
                 added_pl += 1
             if added_pl and log:
                 log(f"已混入 {added_pl} 个自定义 Payload (.bin)")
+
+    # Merge custom atmosphere/config preset files
+    if include_custom_configs:
+        cfg_items = [it for it in list_custom_config_items(custom_configs_dir or RUNTIME_CUSTOM_CONFIG_DIR) if it.enabled]
+        if cfg_items:
+            cfg_dest = pack_dir / "atmosphere" / "config"
+            cfg_dest.mkdir(parents=True, exist_ok=True)
+            for it in cfg_items:
+                shutil.copy2(it.path, cfg_dest / it.name)
+            if log:
+                log(f"已混入 {len(cfg_items)} 个自定义 atmosphere/config 配置文件")
 
     write_manifest(pack_dir, versions)
 

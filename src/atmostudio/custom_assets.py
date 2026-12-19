@@ -15,6 +15,7 @@ from PIL import Image, ImageOps
 from atmostudio.app_config import (
     CUSTOM_META_FILE,
     RUNTIME_CUSTOM_BOOT_DIR,
+    RUNTIME_CUSTOM_CONFIG_DIR,
     RUNTIME_CUSTOM_CONTENTS_DIR,
     RUNTIME_CUSTOM_PAYLOADS_DIR,
     RUNTIME_CUSTOM_SWITCH_DIR,
@@ -122,12 +123,12 @@ def render_hekate_ipl_ini(custom_boot: dict[str, Any]) -> str:
 def load_custom_meta() -> dict[str, dict[str, dict[str, Any]]]:
     """Load custom plugin metadata (enabled flags & aliases)."""
     ensure_runtime_dirs()
-    base: dict[str, dict[str, dict[str, Any]]] = {"switch": {}, "contents": {}, "payloads": {}}
+    base: dict[str, dict[str, dict[str, Any]]] = {"switch": {}, "contents": {}, "payloads": {}, "configs": {}}
     if CUSTOM_META_FILE.is_file():
         try:
             data = json.loads(CUSTOM_META_FILE.read_text(encoding="utf-8"))
             if isinstance(data, dict):
-                for section in ("switch", "contents", "payloads"):
+                for section in ("switch", "contents", "payloads", "configs"):
                     if isinstance(data.get(section), dict):
                         base[section] = data[section]
         except Exception:
@@ -391,4 +392,111 @@ def remove_custom_payload_item(name: str, base_dir: Path | None = None) -> None:
         target.unlink(missing_ok=True)
     meta = load_custom_meta()
     meta["payloads"].pop(name, None)
+    save_custom_meta(meta)
+
+
+# ------------------------------------------------------------------
+# Custom Atmosphere Configs (runtime/custom/config/)
+# ------------------------------------------------------------------
+@dataclass
+class CustomConfigItem:
+    name: str
+    alias: str
+    size_bytes: int
+    enabled: bool
+    path: Path
+
+
+def _sanitize_config_name(name: str) -> str:
+    clean = name.strip().replace("\\", "/")
+    if not clean or "/" in clean or clean in {".", ".."}:
+        raise ValueError("配置文件名不合法（仅支持文件名，如 system_settings.ini）")
+    return clean
+
+
+def list_custom_config_items(base_dir: Path | None = None) -> list[CustomConfigItem]:
+    """List all custom atmosphere/config preset files."""
+    ensure_runtime_dirs()
+    target_dir = base_dir or RUNTIME_CUSTOM_CONFIG_DIR
+    meta = load_custom_meta()["configs"]
+    items: list[CustomConfigItem] = []
+    if not target_dir.is_dir():
+        return items
+
+    for p in sorted(target_dir.iterdir(), key=lambda x: x.name.lower()):
+        if not p.is_file():
+            continue
+        entry_meta = meta.get(p.name, {})
+        enabled = bool(entry_meta.get("enabled", True))
+        alias = str(entry_meta.get("alias", ""))
+        items.append(
+            CustomConfigItem(
+                name=p.name,
+                alias=alias,
+                size_bytes=p.stat().st_size,
+                enabled=enabled,
+                path=p,
+            )
+        )
+    return items
+
+
+def add_config_file(
+    src_file: str | Path,
+    base_dir: Path | None = None,
+    alias: str | None = None,
+) -> Path:
+    ensure_runtime_dirs()
+    src = Path(src_file)
+    safe_name = _sanitize_config_name(src.name)
+    target_dir = base_dir or RUNTIME_CUSTOM_CONFIG_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
+    dst = target_dir / safe_name
+    shutil.copy2(src, dst)
+    set_custom_config_meta(safe_name, enabled=True, alias=alias)
+    return dst
+
+
+def save_custom_config_content(
+    name: str,
+    content: str,
+    base_dir: Path | None = None,
+    alias: str | None = None,
+    enabled: bool = True,
+) -> Path:
+    """Create or update a preset config file using UTF-8 without BOM."""
+    ensure_runtime_dirs()
+    safe_name = _sanitize_config_name(name)
+    target_dir = base_dir or RUNTIME_CUSTOM_CONFIG_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
+    dst = target_dir / safe_name
+    normalized = content.replace("\r\n", "\n")
+    if normalized and not normalized.endswith("\n"):
+        normalized += "\n"
+    dst.write_text(normalized, encoding="utf-8", newline="\n")
+    set_custom_config_meta(safe_name, enabled=enabled, alias=alias)
+    return dst
+
+
+def set_custom_config_meta(
+    name: str,
+    enabled: bool | None = None,
+    alias: str | None = None,
+) -> None:
+    meta = load_custom_meta()
+    entry = meta["configs"].setdefault(name, {})
+    if enabled is not None:
+        entry["enabled"] = bool(enabled)
+    if alias is not None:
+        entry["alias"] = alias.strip()
+    save_custom_meta(meta)
+
+
+def remove_custom_config_item(name: str, base_dir: Path | None = None) -> None:
+    target_dir = base_dir or RUNTIME_CUSTOM_CONFIG_DIR
+    target = target_dir / name
+    if target.is_file():
+        target.unlink(missing_ok=True)
+    meta = load_custom_meta()
+    meta["configs"].pop(name, None)
     save_custom_meta(meta)

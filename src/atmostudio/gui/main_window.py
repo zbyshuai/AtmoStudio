@@ -588,6 +588,7 @@ class AtmoStudioApp:
                     include_custom_switch=True,
                     include_custom_contents=True,
                     include_custom_payloads=True,
+                    include_custom_configs=True,
                     log=self.log,
                 )
                 if zip_out:

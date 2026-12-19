@@ -8,20 +8,30 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
-SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC_DIR = REPO_ROOT / "src"
+SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
-from atmostudio.app_config import ASSETS_DIR, DEFAULT_REPOS, load_preset_text
-from atmostudio.check_deps import find_missing_packages, parse_requirement_names
+from atmostudio.app_config import ASSETS_DIR, DEFAULT_REPOS, load_preset_text, resolve_base_dirs
+from atmostudio.check_deps import ensure_dependencies, find_missing_packages, parse_requirement_names
+from atmostudio.env_bootstrap import _is_windows_store_stub, find_missing_packages_for_python, install_packages_for_python
+import bump_version
 from atmostudio.custom_assets import (
     convert_to_bootlogo,
     convert_to_hekate_background,
     convert_to_hekate_icon,
+    list_custom_config_items,
+    remove_custom_config_item,
     render_hekate_ipl_ini,
+    save_custom_config_content,
 )
 from atmostudio.github_client import ReleaseAsset, ReleaseInfo, load_releases_cache, save_releases_cache
 from atmostudio.packager import (
@@ -34,7 +44,7 @@ from atmostudio.packager import (
     update_tf_from_pack_zip,
     write_manifest,
 )
-from atmostudio.tf_detector import inspect_tf_card
+from atmostudio.tf_detector import eject_tf_drive, inspect_tf_card
 
 
 class TestAtmoStudioCore(unittest.TestCase):
@@ -345,6 +355,13 @@ class TestAtmoStudioCore(unittest.TestCase):
             pl_dir.mkdir()
             (pl_dir / "Lockpick_RCM.bin").write_bytes(b"LOCKPICK")
 
+            cfg_dir = tmp_dir / "custom_configs"
+            cfg_content = "[atmosphere]\nenable_am_debug_mode = u8!0x1\nenable_htc = u8!0x0\nenable_standalone_gdbstub = u8!0x1\n"
+            cfg_path = save_custom_config_content("test_preset.ini", cfg_content, base_dir=cfg_dir, alias="Test GDB", enabled=True)
+            self.addCleanup(lambda: remove_custom_config_item("test_preset.ini", base_dir=cfg_dir))
+            self.assertFalse(cfg_path.read_bytes().startswith(b"\xef\xbb\xbf"))
+            self.assertTrue(any(it.name == "test_preset.ini" and it.enabled for it in list_custom_config_items(cfg_dir)))
+
             pack_dir, zip_out = build_pure_pack(
                 output_base_dir=tmp_dir / "out",
                 versions={"atmosphere": "1.8.0", "hekate": "v6.2.2", "sys_patch": "v1.5.5"},
@@ -359,14 +376,101 @@ class TestAtmoStudioCore(unittest.TestCase):
                 custom_contents_dir=ct_dir,
                 include_custom_payloads=True,
                 custom_payloads_dir=pl_dir,
+                include_custom_configs=True,
+                custom_configs_dir=cfg_dir,
             )
             self.assertIsNone(zip_out)
             self.assertTrue((pack_dir / "switch" / "DBI.nro").is_file())
             self.assertTrue((pack_dir / "atmosphere" / "contents" / "420000000007E51A" / "exefs.nsp").is_file())
             self.assertTrue((pack_dir / "bootloader" / "payloads" / "Lockpick_RCM.bin").is_file())
+            self.assertEqual((pack_dir / "atmosphere" / "config" / "test_preset.ini").read_text(encoding="utf-8"), cfg_content)
             # Default hosts mode writes emummc.txt so SysNAND CFW can connect online
             self.assertTrue((pack_dir / "atmosphere" / "hosts" / "emummc.txt").is_file())
             self.assertFalse((pack_dir / "atmosphere" / "hosts" / "default.txt").exists())
+
+    def test_resolve_base_dirs_frozen_and_source(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            meipass = tmp_dir / "_MEI123"
+            exe_path = tmp_dir / "portable" / "AtmoStudio_v0.2.0.exe"
+            bundle_root, project_root = resolve_base_dirs(frozen=True, meipass=meipass, executable=exe_path)
+            self.assertEqual(bundle_root, meipass.resolve())
+            self.assertEqual(project_root, exe_path.resolve().parent)
+
+            src_mod = tmp_dir / "repo" / "src" / "atmostudio" / "app_config.py"
+            src_bundle, src_proj = resolve_base_dirs(frozen=False, module_file=src_mod)
+            self.assertEqual(src_bundle, (tmp_dir / "repo").resolve())
+            self.assertEqual(src_proj, (tmp_dir / "repo").resolve())
+
+    def test_bump_version_and_changelog(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            init_file = tmp_dir / "__init__.py"
+            changelog_file = tmp_dir / "CHANGELOG.md"
+            init_file.write_text('APP_NAME = "AtmoStudio"\nAPP_VERSION = "0.1.0"\n', encoding="utf-8")
+            changelog_file.write_text("# Changelog\n\n## v0.1.0\n- init\n", encoding="utf-8")
+
+            old_v, new_v = bump_version.bump_version(
+                "patch", notes=["fix bug"], init_file=init_file, changelog_file=changelog_file, release_date="2026-12-19"
+            )
+            self.assertEqual((old_v, new_v), ("0.1.0", "0.1.1"))
+            old_v, new_v = bump_version.bump_version(
+                "minor", notes=["add feature"], init_file=init_file, changelog_file=changelog_file, release_date="2026-12-19"
+            )
+            self.assertEqual((old_v, new_v), ("0.1.1", "0.2.0"))
+            old_v, new_v = bump_version.bump_version(
+                "major", notes=["breaking"], init_file=init_file, changelog_file=changelog_file, release_date="2026-12-19"
+            )
+            self.assertEqual((old_v, new_v), ("0.2.0", "1.0.0"))
+            self.assertIn('APP_VERSION = "1.0.0"', init_file.read_text(encoding="utf-8"))
+            cl = changelog_file.read_text(encoding="utf-8")
+            self.assertIn("## v1.0.0 (2026-12-19)", cl)
+            self.assertIn("- breaking", cl)
+
+            # dry-run does not modify file
+            d_old, d_new = bump_version.bump_version("patch", init_file=init_file, changelog_file=changelog_file, dry_run=True)
+            self.assertEqual((d_old, d_new), ("1.0.0", "1.0.1"))
+            self.assertIn('APP_VERSION = "1.0.0"', init_file.read_text(encoding="utf-8"))
+
+    def test_env_bootstrap_and_check_deps(self) -> None:
+        self.assertTrue(_is_windows_store_stub(Path(r"C:\Users\A\AppData\Local\Microsoft\WindowsApps\python.exe")))
+        self.assertFalse(_is_windows_store_stub(Path(r"C:\Program Files\Python312\python.exe")))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            req = Path(tmp) / "reqs.txt"
+            req.write_text("fakepkg>=1.0\n", encoding="utf-8")
+            fake_py = Path(sys.executable)
+
+            with mock.patch("atmostudio.env_bootstrap.subprocess.run") as mrun:
+                mrun.return_value = mock.Mock(returncode=0, stdout='["fakepkg"]\n')
+                self.assertEqual(find_missing_packages_for_python(fake_py, req), ["fakepkg"])
+
+                mrun.return_value = mock.Mock(returncode=0)
+                self.assertTrue(install_packages_for_python(fake_py, req))
+                args = mrun.call_args[0][0]
+                self.assertEqual(args, [str(fake_py), "-m", "pip", "install", "-r", str(req)])
+
+            with mock.patch("atmostudio.check_deps.sys.frozen", True, create=True):
+                self.assertEqual(ensure_dependencies(req), 0)
+
+    def test_eject_tf_drive_validation_and_verify(self) -> None:
+        ok, msg = eject_tf_drive("not-a-drive")
+        self.assertFalse(ok)
+        self.assertIn("无效", msg)
+
+        with mock.patch("atmostudio.tf_detector._is_drive_accessible", side_effect=[True, False]):
+            with mock.patch("atmostudio.tf_detector._eject_via_win32", return_value=(True, "")):
+                ok, msg = eject_tf_drive("Z:\\")
+                self.assertTrue(ok)
+                self.assertIn("Z:\\", msg)
+
+        with mock.patch("atmostudio.tf_detector._is_drive_accessible", return_value=True):
+            with mock.patch("atmostudio.tf_detector._eject_via_win32", return_value=(False, "locked")):
+                with mock.patch("atmostudio.tf_detector._eject_via_shell"):
+                    with mock.patch("time.sleep"):
+                        ok, msg = eject_tf_drive("Z:\\")
+                        self.assertFalse(ok)
+                        self.assertIn("locked", msg)
 
 
 if __name__ == "__main__":

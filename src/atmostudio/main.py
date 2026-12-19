@@ -6,6 +6,7 @@ from __future__ import annotations
 import ctypes
 import tkinter as tk
 
+from atmostudio import APP_VERSION
 from atmostudio.app_config import ensure_runtime_dirs
 from atmostudio.gui.main_window import AtmoStudioApp
 from atmostudio.gui.theme import enable_windows_dpi_awareness
@@ -13,7 +14,7 @@ from atmostudio.gui.theme import enable_windows_dpi_awareness
 
 def main() -> None:
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AtmoStudio.App.0.2")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(f"AtmoStudio.App.{APP_VERSION}")
     except Exception:
         pass
     enable_windows_dpi_awareness()

@@ -8,6 +8,12 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
+# Build & packaging artifacts (PyInstaller / setuptools)
+build/
+dist/
+*.spec
+*.egg-info/
+
 # IDE & OS files
 .vscode/
 .idea/

@@ -14,14 +14,26 @@ Windows 下的 Nintendo Switch 大气层（Atmosphère）自定义整合包制�
    - 所有源码在 `src/atmostudio/`，公开预设在 `presets/`，文档在 `docs/`。
    - 运行 `run.bat` 产生的所有缓存、成品、备份、日志与个人配置（`settings.json`）统一保存在 `runtime/` 下并被 `.gitignore` 忽略。
 
-## 快速开始
+## 使用方法
 
-直接双击根目录的 `run.bat` 即可启动：
-- 自动检测系统中的 Python 3.8+（含 `tkinter`），绕过 Windows 应用商店空壳占位符；
+AtmoStudio 支持 **直接运行** 和 **自行编译为 Windows 单文件 EXE** 两种方式：
+
+### 方式一：直接运行（推荐开发/源码使用）
+
+双击根目录的 **`run.bat`**（或在终端执行 `run.bat`）即可启动：
+- 自动检测系统中的 Python 3.8+（含 `tkinter`），自动绕过 Windows 应用商店空壳占位符；
 - 若未安装 Python，自动通过 `winget` 或官方安装包部署 Python 3.12（无需手动勾选 PATH）；
-- 自动检查 `requirements.txt` 并安装缺失依赖，随后启动主界面。
+- 自动检查 `requirements.txt` 并安装缺失依赖（`Pillow`、`requests`），随后启动主界面。
 
-更多目录与架构说明见 [docs/architecture.md](docs/architecture.md)，后续规划见 [docs/roadmap.md](docs/roadmap.md)。
+### 方式二：自行编译为 Windows 免安装绿色版 EXE（推荐分发给小白）
+
+双击根目录的 **`build.bat`**（或在终端执行 `build.bat`）：
+- 自动检测/安装 Python 与 `requirements.txt`、`requirements-build.txt`（含 `pyinstaller`）；
+- 显示实时中文进度条，完整构建日志保存至 `build/build.log`；
+- 打包完成后输出单文件绿色版 **`dist/AtmoStudio_v{版本号}.exe`**（已排除 Anaconda 无关大包，体积约 17 MB），双击即可直接运行，无需目标电脑预先安装 Python；
+- 可选参数：`build.bat --onedir`（便携目录模式）、`build.bat --no-clean`（跳过清理缓存加快重打）。
+
+更多目录与架构说明见 [docs/architecture.md](docs/architecture.md)，打包与版本规范见 [docs/build_and_release.md](docs/build_and_release.md)，后续规划见 [docs/roadmap.md](docs/roadmap.md)。
 
 ## 常见问题：遇到 GitHub 限流 (403 rate limit exceeded) 怎么办？
 

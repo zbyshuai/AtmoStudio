@@ -1,0 +1,2 @@
+# AtmoStudio Build Dependencies (used by build.bat)
+pyinstaller>=6.0.0

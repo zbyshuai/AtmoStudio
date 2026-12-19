@@ -242,31 +242,154 @@ def inspect_tf_card(root_path: str | Path) -> TFCardReport:
     return report
 
 
-def eject_tf_drive(path_str: str) -> tuple[bool, str]:
-    """Safely flush and eject a Windows removable drive via Shell.Application Eject verb."""
-    p = Path(path_str.strip())
-    drive = p.drive  # e.g. "F:"
-    if not drive or len(drive) != 2 or drive[1] != ":":
-        return False, f"无效的盘符路径: {path_str}"
+def _is_drive_accessible(drive: str) -> bool:
+    """Return True if the Windows volume root (e.g. 'F:\\') is still mounted and accessible."""
+    try:
+        return Path(f"{drive}\\").exists()
+    except OSError:
+        return False
 
+
+def _eject_via_win32(drive: str, retries: int = 5, retry_delay: float = 0.3) -> tuple[bool, str]:
+    """Flush, lock, dismount, and eject a Windows volume via native kernel32 DeviceIoControl."""
+    import ctypes
+    import time
+    from ctypes import wintypes
+
+    GENERIC_READ = 0x80000000
+    GENERIC_WRITE = 0x40000000
+    FILE_SHARE_READ = 0x00000001
+    FILE_SHARE_WRITE = 0x00000002
+    OPEN_EXISTING = 3
+    INVALID_HANDLE_VALUE = wintypes.HANDLE(-1).value
+
+    FSCTL_LOCK_VOLUME = 0x00090018
+    FSCTL_DISMOUNT_VOLUME = 0x00090020
+    IOCTL_STORAGE_MEDIA_REMOVAL = 0x002D4804
+    IOCTL_STORAGE_EJECT_MEDIA = 0x002D4808
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.FlushFileBuffers.argtypes = [wintypes.HANDLE]
+    kernel32.FlushFileBuffers.restype = wintypes.BOOL
+    kernel32.DeviceIoControl.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.c_void_p,
+    ]
+    kernel32.DeviceIoControl.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+
+    volume_path = f"\\\\.\\{drive}"
+    handle = kernel32.CreateFileW(
+        volume_path,
+        GENERIC_READ | GENERIC_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        None,
+        OPEN_EXISTING,
+        0,
+        None,
+    )
+    if handle == INVALID_HANDLE_VALUE:
+        err = ctypes.get_last_error()
+        return False, f"无法打开卷 {drive}\\ (WinError {err})"
+
+    bytes_returned = wintypes.DWORD(0)
+    try:
+        # 1. Flush pending writes
+        kernel32.FlushFileBuffers(handle)
+
+        # 2. Lock volume with retry (Explorer / antivirus may hold transient handles)
+        locked = False
+        last_err = 0
+        for _ in range(max(1, retries)):
+            if kernel32.DeviceIoControl(handle, FSCTL_LOCK_VOLUME, None, 0, None, 0, ctypes.byref(bytes_returned), None):
+                locked = True
+                break
+            last_err = ctypes.get_last_error()
+            time.sleep(retry_delay)
+
+        if not locked:
+            return False, f"卷 {drive}\\ 正被其他程序占用，锁定失败 (WinError {last_err})"
+
+        # 3. Dismount filesystem
+        if not kernel32.DeviceIoControl(handle, FSCTL_DISMOUNT_VOLUME, None, 0, None, 0, ctypes.byref(bytes_returned), None):
+            err = ctypes.get_last_error()
+            return False, f"卸载 {drive}\\ 文件系统失败 (WinError {err})"
+
+        # 4. Allow media removal & eject (PREVENT_MEDIA_REMOVAL = 0)
+        prevent = (ctypes.c_byte * 1)(0)
+        kernel32.DeviceIoControl(handle, IOCTL_STORAGE_MEDIA_REMOVAL, prevent, 1, None, 0, ctypes.byref(bytes_returned), None)
+        ejected = bool(
+            kernel32.DeviceIoControl(handle, IOCTL_STORAGE_EJECT_MEDIA, None, 0, None, 0, ctypes.byref(bytes_returned), None)
+        )
+        if not ejected:
+            err = ctypes.get_last_error()
+            return False, f"弹出介质失败 (WinError {err})"
+        return True, ""
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _eject_via_shell(drive: str) -> None:
     ps_cmd = (
         f"$sh = New-Object -ComObject Shell.Application; "
         f"$item = $sh.Namespace(17).ParseName('{drive}'); "
-        f"if ($null -eq $item) {{ Write-Output 'NOT_FOUND'; exit 1 }}; "
-        f"$item.InvokeVerb('Eject'); "
-        f"Write-Output 'EJECT_SENT'"
+        f"if ($null -ne $item) {{ $item.InvokeVerb('Eject') }}"
     )
+    subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        check=False,
+    )
+
+
+def eject_tf_drive(path_str: str) -> tuple[bool, str]:
+    """Safely flush, lock, dismount, and eject a Windows removable drive, verifying the result."""
+    import time
+
+    p = Path(path_str.strip())
+    drive = p.drive.upper()  # e.g. "F:"
+    if not drive or len(drive) != 2 or drive[1] != ":" or not drive[0].isalpha():
+        return False, f"无效的盘符路径: {path_str}"
+
+    if not _is_drive_accessible(drive):
+        return False, f"未检测到可访问的盘符 {drive}\\"
+
     try:
-        res = subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        out = (res.stdout or "").strip()
-        if "EJECT_SENT" in out:
-            return True, f"已向 {drive}\\ 发送安全弹出指令，可以拔出 TF 卡。"
-        return False, f"无法弹出 {drive}\\（请确认没有其他程序占用该盘符）。"
+        win32_ok, win32_err = _eject_via_win32(drive)
+        if win32_ok:
+            for _ in range(6):
+                if not _is_drive_accessible(drive):
+                    return True, f"已安全卸载并弹出 {drive}\\，现在可以放心拔出 TF 卡。"
+                time.sleep(0.2)
+            return True, f"已刷新缓存、卸载文件系统并发送弹出指令 ({drive}\\)，可安全拔出 TF 卡。"
+
+        # Fallback: Shell.Application Eject verb (handles some USB card readers), then verify.
+        _eject_via_shell(drive)
+        for _ in range(10):
+            if not _is_drive_accessible(drive):
+                return True, f"已安全弹出 {drive}\\，现在可以放心拔出 TF 卡。"
+            time.sleep(0.25)
+
+        return False, f"未能弹出 {drive}\\：{win32_err}。请关闭正在访问该盘符的窗口或程序后再试。"
     except Exception as exc:
         return False, f"安全弹出失败: {exc}"

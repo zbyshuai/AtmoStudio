@@ -4,15 +4,39 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 from atmostudio import APP_NAME, APP_VERSION
 
-# Repository root: <repo>/src/atmostudio/app_config.py -> parents[2]
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-PRESETS_DIR = PROJECT_ROOT / "presets"
-ASSETS_DIR = PROJECT_ROOT / "assets"
+
+def resolve_base_dirs(
+    frozen: bool | None = None,
+    meipass: str | Path | None = None,
+    executable: str | Path | None = None,
+    module_file: str | Path | None = None,
+) -> tuple[Path, Path]:
+    """Return (bundle_root, project_root) for both source and PyInstaller frozen modes."""
+    is_frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
+    if is_frozen:
+        mp = meipass if meipass is not None else getattr(sys, "_MEIPASS", None)
+        exe = executable if executable is not None else sys.executable
+        proj_root = Path(exe).resolve().parent
+        bundle_root = Path(mp).resolve() if mp else proj_root
+        return bundle_root, proj_root
+
+    mod = Path(module_file if module_file is not None else __file__).resolve()
+    repo_root = mod.parents[2]
+    return repo_root, repo_root
+
+
+# BUNDLE_ROOT holds read-only packaged assets/presets/requirements.txt.
+# PROJECT_ROOT holds writable runtime/ next to the .exe (or repo root in source mode).
+BUNDLE_ROOT, PROJECT_ROOT = resolve_base_dirs()
+PRESETS_DIR = BUNDLE_ROOT / "presets"
+ASSETS_DIR = BUNDLE_ROOT / "assets"
+REQUIREMENTS_FILE = BUNDLE_ROOT / "requirements.txt"
 
 # All runtime artifacts & user local configs live strictly under runtime/ (gitignored)
 RUNTIME_DIR = PROJECT_ROOT / "runtime"
@@ -22,6 +46,7 @@ RUNTIME_CUSTOM_BOOT_DIR = RUNTIME_CUSTOM_DIR / "boot"
 RUNTIME_CUSTOM_SWITCH_DIR = RUNTIME_CUSTOM_DIR / "switch"
 RUNTIME_CUSTOM_CONTENTS_DIR = RUNTIME_CUSTOM_DIR / "contents"
 RUNTIME_CUSTOM_PAYLOADS_DIR = RUNTIME_CUSTOM_DIR / "payloads"
+RUNTIME_CUSTOM_CONFIG_DIR = RUNTIME_CUSTOM_DIR / "config"
 RUNTIME_CACHE_DIR = RUNTIME_DIR / "cache"
 RUNTIME_OUTPUT_DIR = RUNTIME_DIR / "output"
 RUNTIME_BACKUP_DIR = RUNTIME_DIR / "backups"
@@ -43,6 +68,7 @@ def ensure_runtime_dirs() -> None:
         RUNTIME_CUSTOM_SWITCH_DIR,
         RUNTIME_CUSTOM_CONTENTS_DIR,
         RUNTIME_CUSTOM_PAYLOADS_DIR,
+        RUNTIME_CUSTOM_CONFIG_DIR,
         RUNTIME_CACHE_DIR,
         RUNTIME_OUTPUT_DIR,
         RUNTIME_BACKUP_DIR,
